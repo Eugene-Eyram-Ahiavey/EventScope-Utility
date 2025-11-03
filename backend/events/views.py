@@ -4,6 +4,8 @@ from rest_framework.response import Response
 from django.contrib.auth.models import User
 from django.db.models import Q
 from datetime import datetime
+from django.core.cache import cache
+from django.views.decorators.csrf import csrf_exempt
 from .models import Event, SavedEvent, SearchHistory
 from .serializers import (
     EventSerializer, SavedEventSerializer, 
@@ -130,23 +132,24 @@ class SearchHistoryListView(generics.ListAPIView):
     def get_queryset(self):
         return SearchHistory.objects.filter(user=self.request.user)
 
-
 @api_view(['POST'])
-@permission_classes([permissions.AllowAny])  # Allow Chrome extension without auth
+@permission_classes([permissions.AllowAny])
+@csrf_exempt  # ADD THIS - Extension can't send CSRF tokens
 def receive_extension_data(request):
-    """Receive scraped data from Chrome extension and store/forward it"""
+    """Receive scraped data from Chrome extension and store it"""
     try:
         data = request.data
         source = data.get('source', 'unknown')
         timestamp = data.get('timestamp', datetime.now().isoformat())
         scraped_data = data.get('data', {})
         
-        print(f"Received data from {source} at {timestamp}")
-        print(f"Data contains {len(scraped_data.get('results', []))} results")
+        print(f"✅ Received data from {source} at {timestamp}")
+        print(f"📊 Data contains {len(scraped_data.get('results', []))} results")
         
         # Process the scraped data
         results = scraped_data.get('results', [])
         content_type = scraped_data.get('contentType', 'search_results')
+        
         processed_results = []
         
         for result in results:
@@ -155,7 +158,7 @@ def receive_extension_data(request):
                 processed_result = {
                     'id': result.get('id'),
                     'type': 'feed_post',
-                    'name': 'Feed Post',  # Generic title for posts
+                    'name': 'Feed Post',
                     'author': result.get('author', 'Unknown'),
                     'description': result.get('description', ''),
                     'event_type': 'feed_post',
@@ -168,7 +171,7 @@ def receive_extension_data(request):
                     'source': 'chrome_extension'
                 }
             else:
-                # Handle LinkedIn profile search results (existing logic)
+                # Handle LinkedIn profile search results
                 processed_result = {
                     'id': result.get('id'),
                     'name': result.get('name', 'Unknown'),
@@ -182,36 +185,39 @@ def receive_extension_data(request):
                     'keywords': scraped_data.get('searchKeywords', ''),
                     'source': 'chrome_extension'
                 }
+            
             processed_results.append(processed_result)
         
-        # Store in a way that can be retrieved by frontend
-        # For now, we'll use session storage or a simple cache
-        # In production, you might want to store this in the database
-        
-        # Return success response to extension
-        response_data = {
-            'success': True,
-            'message': f'Received {len(processed_results)} results',
-            'processed_count': len(processed_results),
-            'redirect_url': 'http://localhost:5173/results',  # Frontend results page
-        }
-        
-        # Store processed data in request session or cache for frontend retrieval
-        request.session['extension_results'] = {
+        # 🔥 USE CACHE INSTEAD OF SESSION
+        cache_key = 'linkedin_extension_results'
+        cache_data = {
             'data': processed_results,
             'timestamp': timestamp,
             'source': source,
             'original_data': scraped_data
         }
         
-        return Response(response_data, status=status.HTTP_200_OK)
+        # Store in cache for 1 hour (3600 seconds)
+        cache.set(cache_key, cache_data, timeout=3600)
+        
+        print(f"✅ Stored {len(processed_results)} results in cache")
+        
+        return Response({
+            'success': True,
+            'message': f'Received {len(processed_results)} results',
+            'processed_count': len(processed_results),
+            'redirect_url': 'http://localhost:5173/results',
+        }, status=status.HTTP_200_OK)
         
     except Exception as e:
-        print(f"Error processing extension data: {str(e)}")
+        print(f"❌ Error processing extension data: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return Response(
-            {'success': False, 'error': str(e)}, 
+            {'success': False, 'error': str(e)},
             status=status.HTTP_400_BAD_REQUEST
         )
+
 
 
 @api_view(['GET'])
@@ -219,27 +225,38 @@ def receive_extension_data(request):
 def get_extension_results(request):
     """Get the latest results from Chrome extension"""
     try:
-        # Retrieve stored extension results
-        results_data = request.session.get('extension_results', {})
+        # 🔥 GET FROM CACHE INSTEAD OF SESSION
+        cache_key = 'linkedin_extension_results'
+        cached_data = cache.get(cache_key)
         
-        if not results_data:
-            return Response(
-                {'results': [], 'message': 'No extension data available'}, 
-                status=status.HTTP_200_OK
-            )
+        if not cached_data:
+            print("⚠️ No cached data found")
+            return Response({
+                'results': [],
+                'message': 'No extension data available',
+                'timestamp': None,
+                'count': 0
+            }, status=status.HTTP_200_OK)
+        
+        results = cached_data.get('data', [])
+        timestamp = cached_data.get('timestamp')
+        
+        print(f"✅ Returning {len(results)} cached results")
         
         return Response({
-            'results': results_data.get('data', []),
-            'timestamp': results_data.get('timestamp'),
-            'source': results_data.get('source'),
-            'count': len(results_data.get('data', [])),
+            'results': results,
+            'timestamp': timestamp,
+            'source': cached_data.get('source'),
+            'count': len(results),
             'message': 'Extension results retrieved successfully'
         }, status=status.HTTP_200_OK)
         
     except Exception as e:
-        print(f"Error retrieving extension results: {str(e)}")
+        print(f"❌ Error retrieving extension results: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return Response(
-            {'error': str(e)}, 
+            {'error': str(e), 'results': [], 'count': 0},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
 

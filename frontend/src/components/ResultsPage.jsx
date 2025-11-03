@@ -17,8 +17,10 @@ const ResultsPage = () => {
     try {
       setIsLoadingExtensionData(true);
       const response = await fetch('http://localhost:8000/api/events/results/get/');
+      console.log('Response:', response);
       if (response.ok) {
         const data = await response.json();
+        console.log('Extension results:', data);
         if (data.results && data.results.length > 0) {
           setExtensionResults(data.results);
           setShowExtensionData(true);

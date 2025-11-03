@@ -168,5 +168,12 @@ CORS_ALLOW_HEADERS = [
     'x-requested-with',
 ]
 
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'eventscope-scraper-cache',
+    }
+}
+
 # Allow localhost for development
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0']

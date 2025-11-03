@@ -38,4 +38,5 @@ urlpatterns = [
     path('api/', api_root, name='api-root'),
     path('api/events/', include('events.urls')),
     path('api/auth/', include('authentication.urls')),
+    
 ]
