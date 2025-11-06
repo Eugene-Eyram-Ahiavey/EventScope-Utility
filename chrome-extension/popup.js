@@ -143,7 +143,4 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Initialize
   checkCurrentPage();
-  
-  // Check page every 2 seconds in case user navigates
-  setInterval(checkCurrentPage, 2000);
-});
+  });

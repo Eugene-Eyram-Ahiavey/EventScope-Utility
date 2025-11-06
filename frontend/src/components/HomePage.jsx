@@ -11,8 +11,8 @@ const HomePage = () => {
     if (keywords && selectedPlatform) {
       // Check if LinkedIn is selected and redirect to LinkedIn search
       if (selectedPlatform === 'linkedin') {
-        // Create LinkedIn search URL with keywords
-        const linkedinSearchUrl = `https://www.linkedin.com/search/results/all/?keywords=${encodeURIComponent(keywords)}`;
+        // Open LinkedIn posts (content) search directly
+        const linkedinSearchUrl = `https://www.linkedin.com/search/results/content/?keywords=${encodeURIComponent(keywords)}`;
         
         // Open LinkedIn search in a new tab/window
         window.open(linkedinSearchUrl, '_blank', 'noopener,noreferrer');

@@ -225,7 +225,8 @@ def receive_extension_data(request):
 def get_extension_results(request):
     """Get the latest results from Chrome extension"""
     try:
-        # 🔥 GET FROM CACHE INSTEAD OF SESSION
+        print("🔍 Fetching extension results from cache...")
+        
         cache_key = 'linkedin_extension_results'
         cached_data = cache.get(cache_key)
         
@@ -241,13 +242,31 @@ def get_extension_results(request):
         results = cached_data.get('data', [])
         timestamp = cached_data.get('timestamp')
         
-        print(f"✅ Returning {len(results)} cached results")
+        print(f"📊 Found {len(results)} total results in cache")
+        
+        #DEDUPLICATION CODE STARTS HERE 
+        seen_names = set()
+        unique_results = []
+        
+        for result in results:
+            name = result.get('name', '')
+            
+            if name and name not in seen_names:
+                unique_results.append(result)
+                seen_names.add(name)
+        
+        duplicates_removed = len(results) - len(unique_results)
+        print(f"✅ Removed {duplicates_removed} duplicates")
+        print(f"✅ Returning {len(unique_results)} unique results")
+        #DEDUPLICATION CODE ENDS HERE
         
         return Response({
-            'results': results,
+            'results': unique_results,  # ← Returns DEDUPLICATED results
             'timestamp': timestamp,
             'source': cached_data.get('source'),
-            'count': len(results),
+            'count': len(unique_results),  # ← Count of unique results
+            'original_count': len(results),  # ← Original count before deduplication
+            'duplicates_removed': duplicates_removed,  # ← How many were removed
             'message': 'Extension results retrieved successfully'
         }, status=status.HTTP_200_OK)
         
@@ -266,59 +285,59 @@ def get_dummy_events(platform, keywords, start_date, end_date):
     from datetime import timedelta
     import random
     
-    dummy_data = [
-        {
-            'id': 1,
-            'name': 'Tech Innovation Summit 2024',
-            'description': 'Join industry leaders discussing the latest technological innovations and future trends in AI, blockchain, and sustainable tech solutions.',
-            'event_type': 'online',
-            'platform': 'linkedin',
-            'link': 'https://example.com/tech-summit',
-            'keywords': 'tech, innovation, AI, blockchain',
-        },
-        {
-            'id': 2,
-            'name': 'Digital Marketing Conference',
-            'description': 'Learn cutting-edge digital marketing strategies from top professionals. Network with marketing experts and discover new tools.',
-            'event_type': 'onsite',
-            'platform': 'facebook',
-            'link': 'https://example.com/marketing-conf',
-            'keywords': 'marketing, digital, strategy, networking',
-        },
-        {
-            'id': 3,
-            'name': 'Startup Pitch Competition',
-            'description': 'Watch emerging startups pitch their innovative ideas to investors. Interactive Q&A sessions and networking opportunities included.',
-            'event_type': 'online',
-            'platform': 'twitter',
-            'link': 'https://example.com/pitch-comp',
-            'keywords': 'startup, pitch, investment, networking',
-        },
-        {
-            'id': 4,
-            'name': 'Creative Photography Workshop',
-            'description': 'Learn advanced photography techniques, editing tips, and creative composition from professional photographers. Share your work and get feedback.',
-            'event_type': 'online',
-            'platform': 'instagram',
-            'link': 'https://example.com/photo-workshop',
-            'keywords': 'photography, creative, workshop, editing',
-        },
-    ]
+    # dummy_data = [
+    #     {
+    #         'id': 1,
+    #         'name': 'Tech Innovation Summit 2024',
+    #         'description': 'Join industry leaders discussing the latest technological innovations and future trends in AI, blockchain, and sustainable tech solutions.',
+    #         'event_type': 'online',
+    #         'platform': 'linkedin',
+    #         'link': 'https://example.com/tech-summit',
+    #         'keywords': 'tech, innovation, AI, blockchain',
+    #     },
+    #     {
+    #         'id': 2,
+    #         'name': 'Digital Marketing Conference',
+    #         'description': 'Learn cutting-edge digital marketing strategies from top professionals. Network with marketing experts and discover new tools.',
+    #         'event_type': 'onsite',
+    #         'platform': 'facebook',
+    #         'link': 'https://example.com/marketing-conf',
+    #         'keywords': 'marketing, digital, strategy, networking',
+    #     },
+    #     {
+    #         'id': 3,
+    #         'name': 'Startup Pitch Competition',
+    #         'description': 'Watch emerging startups pitch their innovative ideas to investors. Interactive Q&A sessions and networking opportunities included.',
+    #         'event_type': 'online',
+    #         'platform': 'twitter',
+    #         'link': 'https://example.com/pitch-comp',
+    #         'keywords': 'startup, pitch, investment, networking',
+    #     },
+    #     {
+    #         'id': 4,
+    #         'name': 'Creative Photography Workshop',
+    #         'description': 'Learn advanced photography techniques, editing tips, and creative composition from professional photographers. Share your work and get feedback.',
+    #         'event_type': 'online',
+    #         'platform': 'instagram',
+    #         'link': 'https://example.com/photo-workshop',
+    #         'keywords': 'photography, creative, workshop, editing',
+    #     },
+    # ]
     
     # Filter dummy data based on platform and add dates
-    filtered_events = []
-    for event in dummy_data:
-        if event['platform'] == platform:
-            # Add random dates within the search range
-            event_start = start_date + timedelta(days=random.randint(0, 7))
-            event_end = event_start + timedelta(hours=random.randint(2, 8))
+    # filtered_events = []
+    # for event in dummy_data:
+    #     if event['platform'] == platform:
+    #         # Add random dates within the search range
+    #         event_start = start_date + timedelta(days=random.randint(0, 7))
+    #         event_end = event_start + timedelta(hours=random.randint(2, 8))
             
-            event.update({
-                'start_date': event_start.isoformat(),
-                'end_date': event_end.isoformat(),
-                'created_at': datetime.now().isoformat(),
-                'updated_at': datetime.now().isoformat(),
-            })
-            filtered_events.append(event)
+    #         event.update({
+    #             'start_date': event_start.isoformat(),
+    #             'end_date': event_end.isoformat(),
+    #             'created_at': datetime.now().isoformat(),
+    #             'updated_at': datetime.now().isoformat(),
+    #         })
+    #         filtered_events.append(event)
     
-    return filtered_events
+    # return filtered_events

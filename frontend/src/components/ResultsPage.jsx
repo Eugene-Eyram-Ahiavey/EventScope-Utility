@@ -21,6 +21,10 @@ const ResultsPage = () => {
       if (response.ok) {
         const data = await response.json();
         console.log('Extension results:', data);
+        console.log(data.results);
+        data.results.map((result) => {
+          console.log(result.name);
+        })
         if (data.results && data.results.length > 0) {
           setExtensionResults(data.results);
           setShowExtensionData(true);
@@ -46,9 +50,9 @@ const ResultsPage = () => {
     fetchExtensionResults();
     
     // Poll every 3 seconds for new data (more frequent for better responsiveness)
-    const pollInterval = setInterval(fetchExtensionResults, 3000);
+    // const pollInterval = setInterval(fetchExtensionResults, 30000);
     
-    return () => clearInterval(pollInterval);
+    // return () => clearInterval(pollInterval);
   }, []);
 
   useEffect(() => {
@@ -93,11 +97,15 @@ const ResultsPage = () => {
     fetchExtensionResults();
   };
 
+  const truncate = (text, max = 180) => (text && text.length > max ? `${text.slice(0, max)}...` : text);
+
   // Render extension results (both search results and feed posts)
   const renderExtensionResults = () => {
     if (!extensionResults || extensionResults.length === 0) return null;
 
-    return extensionResults.map((result, index) => {
+    const filtered = extensionResults.filter((r) => (r.type === 'feed_post' ? !!r.postUrl : true));
+
+    return filtered.map((result, index) => {
       // Check if this is a feed post or search result
       const isFeedPost = result.type === 'feed_post';
       
@@ -133,7 +141,7 @@ const ResultsPage = () => {
                   </span>
                 </div>
                 {result.description && (
-                  <p className="event-description">{result.description}</p>
+                  <p className="event-description">{truncate(result.description, 180)}</p>
                 )}
                 <div className="post-engagement">
                   <span className="engagement-item">
@@ -159,7 +167,7 @@ const ResultsPage = () => {
                   </span>
                 </div>
                 <p className="event-description">
-                  {result.description || result.subtitle || 'LinkedIn profile extracted from search results'}
+                  {truncate(result.description || result.subtitle || 'LinkedIn profile extracted from search results', 140)}
                 </p>
                 {result.location && (
                   <p className="event-location">📍 {result.location}</p>
@@ -185,10 +193,16 @@ const ResultsPage = () => {
                 <FiExternalLink />
                 View Profile
               </a>
-            ) : isFeedPost && result.urn ? (
-              <span className="post-id">
-                Post ID: {result.urn.split(':').pop()}
-              </span>
+            ) : isFeedPost && result.postUrl ? (
+              <a
+                href={result.postUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="go-to-link"
+              >
+                <FiExternalLink />
+                View Post
+              </a>
             ) : (
               <span className="go-to-link disabled">
                 <FiExternalLink />
